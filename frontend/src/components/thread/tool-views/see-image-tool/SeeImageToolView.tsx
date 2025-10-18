@@ -14,7 +14,6 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn, truncateString } from '@/lib/utils';
 import { GenericToolView } from '../GenericToolView';
-import { useAuth } from '@/components/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -24,17 +23,12 @@ function SafeImage({ src, alt, filePath, className }: { src: string; alt: string
   const [attempts, setAttempts] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
-  const { session } = useAuth();
 
   useEffect(() => {
     const setupAuthenticatedImage = async () => {
       if (src.includes('/sandboxes/') && src.includes('/files/content')) {
         try {
-          const response = await fetch(src, {
-            headers: {
-              'Authorization': `Bearer ${session?.access_token}`
-            }
-          });
+          const response = await fetch(src);
 
           if (!response.ok) {
             throw new Error(`Failed to load image: ${response.status} ${response.statusText}`);
@@ -61,7 +55,7 @@ function SafeImage({ src, alt, filePath, className }: { src: string; alt: string
         URL.revokeObjectURL(imgSrc);
       }
     };
-  }, [src, session?.access_token]);
+  }, [src]);
 
   const handleError = () => {
     if (attempts < 3) {

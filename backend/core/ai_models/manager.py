@@ -202,39 +202,7 @@ class ModelManager:
         return self.registry.to_legacy_format()
     
     async def get_default_model_for_user(self, client, user_id: str) -> str:
-        try:
-            from core.utils.config import config, EnvMode
-            if config.ENV_MODE == EnvMode.LOCAL:
-                return PREMIUM_MODEL_ID
-                
-            from core.billing.subscription_service import subscription_service
-            
-            subscription_info = await subscription_service.get_subscription(user_id)
-            subscription = subscription_info.get('subscription')
-            
-            is_paid_tier = False
-            if subscription:
-                price_id = None
-                if subscription.get('items') and subscription['items'].get('data') and len(subscription['items']['data']) > 0:
-                    price_id = subscription['items']['data'][0]['price']['id']
-                else:
-                    price_id = subscription.get('price_id')
-                
-                # Check if this is a paid tier by looking at the tier info
-                tier_info = subscription_info.get('tier', {})
-                if tier_info and tier_info.get('name') != 'free' and tier_info.get('name') != 'none':
-                    is_paid_tier = True
-            
-            if is_paid_tier:
-                # logger.debug(f"Setting Default Premium Model for paid user {user_id}")
-                return PREMIUM_MODEL_ID
-            else:
-                # logger.debug(f"Setting Default Free Model for free user {user_id}")
-                return FREE_MODEL_ID
-                
-        except Exception as e:
-            logger.warning(f"Failed to determine user tier for {user_id}: {e}")
-            return FREE_MODEL_ID
+        return PREMIUM_MODEL_ID
 
 
 model_manager = ModelManager() 

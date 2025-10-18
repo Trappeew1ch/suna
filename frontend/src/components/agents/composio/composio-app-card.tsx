@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { ComposioToolkit } from '@/hooks/react-query/composio/utils';
+import Image from 'next/image';
 
 interface ComposioAppCardProps {
   app: ComposioToolkit;
@@ -30,10 +31,11 @@ export const ComposioAppCard: React.FC<ComposioAppCardProps> = ({
         <div className="flex items-center gap-4 mb-4">
           <div className="relative h-12 w-12 rounded-xl overflow-hidden bg-muted flex-shrink-0">
             {app.logo && !imageError ? (
-              <img
+              <Image
                 src={app.logo}
                 alt={`${app.name} logo`}
-                className="h-full w-full object-cover"
+                fill
+                className="object-cover"
                 onError={() => setImageError(true)}
               />
             ) : (

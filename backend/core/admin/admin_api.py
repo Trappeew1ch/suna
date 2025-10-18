@@ -27,11 +27,9 @@ class UserSummary(BaseModel):
     id: str
     email: str
     created_at: datetime
-    tier: str
     credit_balance: float
     total_purchased: float
     total_used: float
-    subscription_status: Optional[str] = None
     last_activity: Optional[datetime] = None
     trial_status: Optional[str] = None
 
@@ -65,48 +63,24 @@ async def list_users(
         
         pagination_params = PaginationParams(page=page, page_size=page_size)
         
+        # Simplified query without billing joins
+        base_query = client.schema('basejump').from_('accounts').select(
+            '''
+            id,
+            created_at,
+            primary_owner_user_id
+            '''
+        )
+
         if search_email:
-            email_result = await client.schema('basejump').from_('billing_customers').select(
-                'account_id'
-            ).ilike('email', f'%{search_email}%').limit(1000).execute()
-            
-            matching_account_ids = [item['account_id'] for item in email_result.data or []]
-            
-            if not matching_account_ids:
-                return await PaginationService.paginate_with_total_count(
-                    items=[],
-                    total_count=0,
-                    params=pagination_params
-                )
-            
-            base_query = client.schema('basejump').from_('accounts').select(
-                '''
-                id,
-                created_at,
-                primary_owner_user_id,
-                billing_customers(email),
-                billing_subscriptions(status)
-                '''
-            ).in_('id', matching_account_ids)
-            
-            total_count = len(matching_account_ids)
-        else:
-            base_query = client.schema('basejump').from_('accounts').select(
-                '''
-                id,
-                created_at,
-                primary_owner_user_id,
-                billing_customers(email),
-                billing_subscriptions(status)
-                '''
-            )
-            
-            count_result = await client.schema('basejump').from_('accounts').select('*', count='exact').execute()
-            total_count = count_result.count or 0
+            # This is a simplification. A more robust solution would require a user email table.
+            # For now, we assume we can't search by email if billing tables are gone.
+            logger.warning("Search by email is not supported without billing tables.")
+
+        count_result = await client.schema('basejump').from_('accounts').select('*', count='exact').execute()
+        total_count = count_result.count or 0
         
         sort_column = sort_by
-        if sort_by == "email":
-            sort_column = "billing_customers.email"
         
         if sort_by not in ["balance", "tier"]:
             ascending = sort_order.lower() == "asc"
@@ -124,49 +98,14 @@ async def list_users(
             
             for credit in credit_result.data or []:
                 credit_accounts[credit['account_id']] = credit
-        
-        if tier_filter:
-            filtered_data = []
-            for item in data_result.data or []:
-                credit_account = credit_accounts.get(item['id'])
-                if credit_account and credit_account.get('tier') == tier_filter:
-                    filtered_data.append(item)
-            data_result.data = filtered_data
-            total_count = len(filtered_data)
-        
-        if sort_by in ["balance", "tier"]:
-            def get_sort_value(item):
-                credit = credit_accounts.get(item['id'], {})
-                if sort_by == "balance":
-                    return float(credit.get('balance', 0))
-                else:
-                    return credit.get('tier', 'free')
-            
-            ascending = sort_order.lower() == "asc"
-            data_result.data = sorted(
-                data_result.data or [], 
-                key=get_sort_value,
-                reverse=not ascending
-            )
-            if tier_filter:
-                paginated_data = data_result.data[offset:offset + pagination_params.page_size]
-            else:
-                paginated_data = data_result.data
-        else:
-            paginated_data = data_result.data or []
+        paginated_data = data_result.data or []
         
         users = []
         for item in paginated_data:
-            subscription_status = None
-            if item.get('billing_subscriptions'):
-                subscription_status = item['billing_subscriptions'][0].get('status')
-            
             credit_account = credit_accounts.get(item['id'], {})
             
             email = 'N/A'
-            if item.get('billing_customers') and item['billing_customers'][0].get('email'):
-                email = item['billing_customers'][0]['email']
-            elif item.get('primary_owner_user_id'):
+            if item.get('primary_owner_user_id'):
                 try:
                     user_email_result = await client.rpc('get_user_email', {'user_id': item['primary_owner_user_id']}).execute()
                     if user_email_result.data:
@@ -178,11 +117,9 @@ async def list_users(
                 id=item['id'],
                 email=email,
                 created_at=datetime.fromisoformat(item['created_at'].replace('Z', '+00:00')),
-                tier=credit_account.get('tier', 'free'),
                 credit_balance=float(credit_account.get('balance', 0)),
                 total_purchased=float(credit_account.get('lifetime_purchased', 0)),
                 total_used=float(credit_account.get('lifetime_used', 0)),
-                subscription_status=subscription_status,
                 trial_status=credit_account.get('trial_status')
             ))
         
@@ -210,9 +147,7 @@ async def get_user_details(
             '''
             id,
             created_at,
-            primary_owner_user_id,
-            billing_customers(email),
-            billing_subscriptions(status, created, current_period_end)
+            primary_owner_user_id
             '''
         ).eq('id', user_id).execute()
         
@@ -221,16 +156,13 @@ async def get_user_details(
         
         account = account_result.data[0]
         
-        if not account.get('billing_customers') or not account['billing_customers'][0].get('email'):
-            if account.get('primary_owner_user_id'):
-                try:
-                    user_email_result = await client.rpc('get_user_email', {'user_id': account['primary_owner_user_id']}).execute()
-                    if user_email_result.data:
-                        if not account.get('billing_customers'):
-                            account['billing_customers'] = [{}]
-                        account['billing_customers'][0]['email'] = user_email_result.data
-                except Exception as e:
-                    logger.warning(f"Failed to get email for account {user_id}: {e}")
+        if account.get('primary_owner_user_id'):
+            try:
+                user_email_result = await client.rpc('get_user_email', {'user_id': account['primary_owner_user_id']}).execute()
+                if user_email_result.data:
+                    account['email'] = user_email_result.data
+            except Exception as e:
+                logger.warning(f"Failed to get email for account {user_id}: {e}")
         
         credit_result = await client.from_('credit_accounts').select(
             'balance, tier, lifetime_granted, lifetime_purchased, lifetime_used, last_grant_date'
@@ -400,30 +332,23 @@ async def get_user_threads_by_email(
         
         pagination_params = PaginationParams(page=page, page_size=page_size)
         
-        # Find account_id by email
-        email_result = await client.schema('basejump').from_('billing_customers').select(
-            'account_id'
-        ).eq('email', email).execute()
-        
-        if not email_result.data:
-            try:
-                oauth_result = await client.rpc('get_account_by_email', {'search_email': email}).execute()
-                if not oauth_result.data:
-                    return await PaginationService.paginate_with_total_count(
-                        items=[],
-                        total_count=0,
-                        params=pagination_params
-                    )
-                account_id = oauth_result.data
-            except Exception as e:
-                logger.warning(f"Could not find account for email {email}: {e}")
+        # Simplified logic without billing table
+        try:
+            oauth_result = await client.rpc('get_account_by_email', {'search_email': email}).execute()
+            if not oauth_result.data:
                 return await PaginationService.paginate_with_total_count(
                     items=[],
                     total_count=0,
                     params=pagination_params
                 )
-        else:
-            account_id = email_result.data[0]['account_id']
+            account_id = oauth_result.data
+        except Exception as e:
+            logger.warning(f"Could not find account for email {email}: {e}")
+            return await PaginationService.paginate_with_total_count(
+                items=[],
+                total_count=0,
+                params=pagination_params
+            )
         
         # Get total count
         count_result = await client.from_('threads').select(

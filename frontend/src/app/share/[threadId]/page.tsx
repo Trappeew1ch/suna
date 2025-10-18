@@ -14,7 +14,6 @@ import {
   ThreadParams,
 } from '@/components/thread/types';
 import { safeJsonParse } from '@/components/thread/utils';
-import { useAgentStream } from '@/hooks/useAgentStream';
 import { ThreadSkeleton } from '@/components/thread/content/ThreadSkeleton';
 import { extractToolName } from '@/components/thread/tool-views/xml-parser';
 import { ToolCallInput } from '@/components/thread/tool-call-side-panel';
@@ -252,17 +251,14 @@ export default function ShareThreadPage({
     agentRunId: currentHookRunId,
     startStreaming,
     stopStreaming,
-  } = useAgentStream(
-    {
-      onMessage: handleNewMessageFromStream,
-      onStatusChange: handleStreamStatusChange,
-      onError: handleStreamError,
-      onClose: handleStreamClose,
-    },
-    threadId,
-    setMessages,
-    undefined, // No agent ID available in share page
-  );
+  } = {
+    status: 'idle',
+    toolCall: null,
+    error: null,
+    agentRunId: null,
+    startStreaming: () => {},
+    stopStreaming: () => Promise.resolve(),
+  };
 
   useEffect(() => {
     if (agentRunId && agentRunId !== currentHookRunId) {

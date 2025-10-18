@@ -22,7 +22,6 @@ import { formatModelName } from '@/lib/stores/model-store';
 import { isLocalMode } from '@/lib/config';
 import { CustomModelDialog, CustomModelFormData } from '@/components/thread/chat-input/custom-model-dialog';
 import { PaywallDialog } from '@/components/payment/paywall-dialog';
-import { BillingModal } from '@/components/billing/billing-modal';
 import Link from 'next/link';
 
 interface CustomModel {
@@ -605,10 +604,6 @@ export function AgentModelSelector({
           cancelText="Maybe Later"
         />
       )}
-      <BillingModal
-        open={billingModalOpen}
-        onOpenChange={setBillingModalOpen}
-      />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '@/components/AuthProvider';
 import { FileCache } from './use-cached-file';
 
 // Track in-progress image loads to prevent duplication
@@ -14,10 +13,9 @@ export function useImageContent(sandboxId?: string, filePath?: string) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const { session } = useAuth();
 
   useEffect(() => {
-    if (!sandboxId || !filePath || !session?.access_token) {
+    if (!sandboxId || !filePath) {
       setImageUrl(null);
       return;
     }
@@ -81,11 +79,7 @@ export function useImageContent(sandboxId?: string, filePath?: string) {
     url.searchParams.append('path', normalizedPath);
     
     // Create a promise for this load and track it
-    const loadPromise = fetch(url.toString(), {
-      headers: {
-        'Authorization': `Bearer ${session.access_token}`,
-      },
-    })
+    const loadPromise = fetch(url.toString())
       .then(response => {
         if (!response.ok) {
           throw new Error(`Failed to load image: ${response.status} ${response.statusText}`);
@@ -132,7 +126,7 @@ export function useImageContent(sandboxId?: string, filePath?: string) {
       // We don't revoke the objectURL here because it's cached
       // The URLs will be revoked when the cache entry is replaced or on page unload
     };
-  }, [sandboxId, filePath, session?.access_token]);
+  }, [sandboxId, filePath]);
 
   return {
     data: imageUrl,

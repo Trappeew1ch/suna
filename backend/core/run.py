@@ -24,7 +24,6 @@ from core.prompts.prompt import get_system_prompt
 
 from core.utils.logger import logger
 
-from core.billing.billing_integration import billing_integration
 from core.tools.sb_vision_tool import SandboxVisionTool
 from core.tools.sb_image_edit_tool import SandboxImageEditTool
 from core.tools.sb_designer_tool import SandboxDesignerTool
@@ -649,16 +648,6 @@ class AgentRunner:
 
         while continue_execution and iteration_count < self.config.max_iterations:
             iteration_count += 1
-
-            can_run, message, reservation_id = await billing_integration.check_and_reserve_credits(self.account_id)
-            if not can_run:
-                error_msg = f"Insufficient credits: {message}"
-                yield {
-                    "type": "status",
-                    "status": "stopped",
-                    "message": error_msg
-                }
-                break
 
             latest_message = await self.client.table('messages').select('*').eq('thread_id', self.config.thread_id).in_('type', ['assistant', 'tool', 'user']).order('created_at', desc=True).limit(1).execute()
             if latest_message.data and len(latest_message.data) > 0:

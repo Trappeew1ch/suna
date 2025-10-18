@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '@/components/AuthProvider';
 import { fileQueryKeys } from './use-file-queries';
 import { FileCache } from '@/hooks/use-cached-file';
 import { toast } from 'sonner';
@@ -32,7 +31,6 @@ const API_URL = process.env.NEXT_PUBLIC_BACKEND_URL || '';
  * Hook for uploading files
  */
 export function useFileUpload() {
-  const { session } = useAuth();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -45,19 +43,12 @@ export function useFileUpload() {
       file: File;
       targetPath: string;
     }) => {
-      if (!session?.access_token) {
-        throw new Error('No access token available');
-      }
-
       const formData = new FormData();
       formData.append('file', file);
       formData.append('path', targetPath);
 
       const response = await fetch(`${API_URL}/sandboxes/${sandboxId}/files`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
         body: formData,
       });
 
@@ -93,7 +84,6 @@ export function useFileUpload() {
  * Hook for deleting files
  */
 export function useFileDelete() {
-  const { session } = useAuth();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -104,17 +94,10 @@ export function useFileDelete() {
       sandboxId: string;
       filePath: string;
     }) => {
-      if (!session?.access_token) {
-        throw new Error('No access token available');
-      }
-
       const response = await fetch(
         `${API_URL}/sandboxes/${sandboxId}/files?path=${encodeURIComponent(filePath)}`,
         {
           method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-          },
         }
       );
 
@@ -195,7 +178,6 @@ export function useFileDelete() {
  * Hook for creating files
  */
 export function useFileCreate() {
-  const { session } = useAuth();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -208,14 +190,9 @@ export function useFileCreate() {
       filePath: string;
       content: string;
     }) => {
-      if (!session?.access_token) {
-        throw new Error('No access token available');
-      }
-
       const response = await fetch(`${API_URL}/sandboxes/${sandboxId}/files`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${session.access_token}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({

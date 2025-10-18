@@ -121,7 +121,6 @@ class ResponseProcessor:
     def _estimate_token_usage(self, prompt_messages: List[Dict[str, Any]], accumulated_content: str, llm_model: str) -> Dict[str, Any]:
         """
         Estimate token usage when exact usage data is unavailable.
-        This is critical for billing on timeouts, crashes, disconnects, etc.
         """
         try:
             prompt_tokens = token_counter(model=llm_model, messages=prompt_messages)
@@ -922,12 +921,9 @@ class ResponseProcessor:
         finally:
             if not llm_response_end_saved and last_assistant_message_object:
                 try:
-                    logger.info(f"💰 BULLETPROOF BILLING: Saving llm_response_end in finally block for call #{auto_continue_count + 1}")
                     if final_llm_response:
-                        logger.info("💰 Using exact usage from LLM response")
                         llm_end_content = self._serialize_model_response(final_llm_response)
                     else:
-                        logger.warning("💰 No LLM response with usage - ESTIMATING token usage for billing")
                         estimated_usage = self._estimate_token_usage(prompt_messages, accumulated_content, llm_model)
                         llm_end_content = {
                             "model": llm_model,
@@ -954,10 +950,6 @@ class ResponseProcessor:
                         }
                     ]
                     
-                    usage_info = llm_end_content.get('usage', {})
-                    is_estimated = usage_info.get('estimated', False)
-                    logger.info(f"💰 BILLING RECOVERY - Usage ({'ESTIMATED' if is_estimated else 'EXACT'}): {usage_info}")
-                    
                     await self.add_message(
                         thread_id=thread_id,
                         type="llm_response_end",
@@ -969,17 +961,11 @@ class ResponseProcessor:
                         }
                     )
                     llm_response_end_saved = True
-                    logger.info(f"✅ BILLING SUCCESS: Saved llm_response_end for call #{auto_continue_count + 1} ({'estimated' if is_estimated else 'exact'} usage)")
                     
-                except Exception as billing_e:
-                    logger.error(f"❌ CRITICAL BILLING FAILURE: Could not save llm_response_end: {str(billing_e)}", exc_info=True)
-                    self.trace.event(
-                        name="critical_billing_failure_in_finally", 
-                        level="ERROR", 
-                        status_message=(f"Failed to save llm_response_end for billing: {str(billing_e)}")
-                    )
+                except Exception as e:
+                    logger.error(f"Could not save llm_response_end: {str(e)}", exc_info=True)
             elif llm_response_end_saved:
-                logger.debug(f"✅ Billing already handled for call #{auto_continue_count + 1} (llm_response_end was saved earlier)")
+                logger.debug(f"llm_response_end was saved earlier for call #{auto_continue_count + 1}")
             
             if should_auto_continue:
                 continuous_state['accumulated_content'] = accumulated_content

@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from '@/components/AuthProvider';
 
 // Global cache to persist between component mounts
 const fileCache = new Map<string, {
@@ -69,7 +68,6 @@ export function useCachedFile<T = string>(
   const [data, setData] = useState<T | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const { session } = useAuth();
   const [localBlobUrl, setLocalBlobUrl] = useState<string | null>(null);
 
   // Calculate cache key from sandbox ID and file path
@@ -101,14 +99,7 @@ export function useCachedFile<T = string>(
       
       // Fetch with authentication
       const attemptFetch = async (isRetry: boolean = false): Promise<Response> => {
-        const headers: Record<string, string> = {};
-        if (session?.access_token) {
-          headers['Authorization'] = `Bearer ${session.access_token}`;
-        }
-        
-        const response = await fetch(url.toString(), {
-          headers
-        });
+        const response = await fetch(url.toString());
         
         if (!response.ok) {
           const responseText = await response.text();

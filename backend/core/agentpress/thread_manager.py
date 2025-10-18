@@ -16,7 +16,6 @@ from core.utils.logger import logger
 from langfuse.client import StatefulGenerationClient, StatefulTraceClient
 from core.services.langfuse import langfuse
 from datetime import datetime, timezone
-from core.billing.billing_integration import billing_integration
 from litellm.utils import token_counter
 
 ToolChoice = Literal["auto", "required", "none"]
@@ -106,9 +105,6 @@ class ThreadManager:
             if result.data and len(result.data) > 0 and 'message_id' in result.data[0]:
                 saved_message = result.data[0]
                 
-                if type == "llm_response_end" and isinstance(content, dict):
-                    await self._handle_billing(thread_id, content, saved_message)
-                
                 return saved_message
             else:
                 logger.error(f"Insert operation failed for thread {thread_id}")
@@ -116,59 +112,6 @@ class ThreadManager:
         except Exception as e:
             logger.error(f"Failed to add message to thread {thread_id}: {str(e)}", exc_info=True)
             raise
-
-    async def _handle_billing(self, thread_id: str, content: dict, saved_message: dict):
-        try:
-            llm_response_id = content.get("llm_response_id", "unknown")
-            logger.info(f"💰 Processing billing for LLM response: {llm_response_id}")
-            
-            usage = content.get("usage", {})
-            
-            prompt_tokens = int(usage.get("prompt_tokens", 0) or 0)
-            completion_tokens = int(usage.get("completion_tokens", 0) or 0)
-            is_estimated = usage.get("estimated", False)
-            is_fallback = usage.get("fallback", False)
-            
-            cache_read_tokens = int(usage.get("cache_read_input_tokens", 0) or 0)
-            if cache_read_tokens == 0:
-                cache_read_tokens = int(usage.get("prompt_tokens_details", {}).get("cached_tokens", 0) or 0)
-            
-            cache_creation_tokens = int(usage.get("cache_creation_input_tokens", 0) or 0)
-            model = content.get("model")
-            
-            usage_type = "FALLBACK ESTIMATE" if is_fallback else ("ESTIMATED" if is_estimated else "EXACT")
-            logger.info(f"💰 Usage type: {usage_type} - prompt={prompt_tokens}, completion={completion_tokens}, cache_read={cache_read_tokens}, cache_creation={cache_creation_tokens}")
-            
-            client = await self.db.client
-            thread_row = await client.table('threads').select('account_id').eq('thread_id', thread_id).limit(1).execute()
-            user_id = thread_row.data[0]['account_id'] if thread_row.data and len(thread_row.data) > 0 else None
-            
-            if user_id and (prompt_tokens > 0 or completion_tokens > 0):
-
-                if cache_read_tokens > 0:
-                    cache_hit_percentage = (cache_read_tokens / prompt_tokens * 100) if prompt_tokens > 0 else 0
-                    logger.info(f"🎯 CACHE HIT: {cache_read_tokens}/{prompt_tokens} tokens ({cache_hit_percentage:.1f}%)")
-                elif cache_creation_tokens > 0:
-                    logger.info(f"💾 CACHE WRITE: {cache_creation_tokens} tokens stored for future use")
-                else:
-                    logger.debug(f"❌ NO CACHE: All {prompt_tokens} tokens processed fresh")
-
-                deduct_result = await billing_integration.deduct_usage(
-                    account_id=user_id,
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=completion_tokens,
-                    model=model or "unknown",
-                    message_id=saved_message['message_id'],
-                    cache_read_tokens=cache_read_tokens,
-                    cache_creation_tokens=cache_creation_tokens
-                )
-                
-                if deduct_result.get('success'):
-                    logger.info(f"Successfully deducted ${deduct_result.get('cost', 0):.6f}")
-                else:
-                    logger.error(f"Failed to deduct credits: {deduct_result}")
-        except Exception as e:
-            logger.error(f"Error handling billing: {str(e)}", exc_info=True)
 
     async def get_llm_messages(self, thread_id: str) -> List[Dict[str, Any]]:
         """Get all messages for a thread."""

@@ -1,7 +1,6 @@
 'use client';
 
 import { useModelStore } from '@/lib/stores/model-store';
-import { useSubscriptionData } from '@/contexts/SubscriptionContext';
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getAvailableModels } from '@/lib/api';
@@ -46,7 +45,6 @@ export const useModelSelection = () => {
     retry: 2,
   });
 
-  const { data: subscriptionData } = useSubscriptionData();
   const { selectedModel, setSelectedModel } = useModelStore();
 
   // Transform API data to ModelOption format
@@ -70,10 +68,7 @@ export const useModelSelection = () => {
   }, [modelsData]);
 
   // Get accessible models based on subscription
-  const accessibleModels = useMemo(() => {
-    const hasActiveSubscription = subscriptionData?.status === 'active' || subscriptionData?.status === 'trialing';
-    return availableModels.filter(model => hasActiveSubscription || !model.requiresSubscription);
-  }, [availableModels, subscriptionData]);
+  const accessibleModels = availableModels;
 
   // Initialize selected model when data loads
   useEffect(() => {
@@ -81,7 +76,7 @@ export const useModelSelection = () => {
 
     // If no model selected or selected model is not accessible, pick default from API data
     if (!selectedModel || !accessibleModels.some(m => m.id === selectedModel)) {
-      const hasActiveSubscription = subscriptionData?.status === 'active' || subscriptionData?.status === 'trialing';
+      const hasActiveSubscription = true;
       const defaultModelId = getDefaultModel(availableModels, hasActiveSubscription);
       
       // Make sure the default model is accessible

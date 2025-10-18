@@ -6,7 +6,6 @@ import { CsvTable } from '@/components/ui/csv-table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useAuth } from '@/components/AuthProvider';
 import { fetchFileContent } from '@/hooks/react-query/files/use-file-queries';
 import {
   DropdownMenu,
@@ -46,7 +45,6 @@ export function XlsxRenderer({
   sandboxId,
   project
 }: XlsxRendererProps) {
-  const { session } = useAuth();
   const [sheetIndex, setSheetIndex] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set());
@@ -76,12 +74,12 @@ export function XlsxRenderer({
           const resp = await fetch(xlsxPath);
           if (!resp.ok) throw new Error(`Fetch failed: ${resp.status}`);
           arrayBuffer = await resp.arrayBuffer();
-        } else if (resolvedSandboxId && session?.access_token) {
+        } else if (resolvedSandboxId) {
           const blob = (await fetchFileContent(
             resolvedSandboxId,
             xlsxPath,
             'blob',
-            session.access_token
+            null
           )) as Blob;
           arrayBuffer = await blob.arrayBuffer();
         } else {

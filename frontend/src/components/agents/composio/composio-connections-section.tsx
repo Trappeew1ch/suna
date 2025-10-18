@@ -48,6 +48,7 @@ import {
 import { useComposioCredentialsProfiles, useComposioMcpUrl } from '@/hooks/react-query/composio/use-composio-profiles';
 import { useDeleteProfile, useBulkDeleteProfiles, useSetDefaultProfile } from '@/hooks/react-query/composio/use-composio-mutations';
 import { ComposioRegistry } from './composio-registry';
+import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -164,10 +165,12 @@ const McpUrlDialog: React.FC<McpUrlDialogProps> = ({
           <DialogTitle className="flex items-center gap-3">
             <div className="h-14 w-14 rounded-lg bg-muted border flex items-center justify-center overflow-hidden">
               {currentToolkit?.icon_url ? (
-                <img 
+                <Image
                   src={currentToolkit.icon_url} 
                   alt={`${toolkitName} icon`}
-                  className="h-8 w-8 object-contain"
+                  width={32}
+                  height={32}
+                  className="object-contain"
                   onError={(e) => {
                     (e.target as HTMLImageElement).style.display = 'none';
                     (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
@@ -421,10 +424,12 @@ const ToolkitTable: React.FC<ToolkitTableProps> = ({ toolkit }) => {
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-lg bg-muted border flex items-center justify-center overflow-hidden">
             {toolkit.icon_url ? (
-              <img 
+              <Image
                 src={toolkit.icon_url} 
                 alt={`${toolkit.toolkit_name} icon`}
-                className="h-6 w-6 object-contain"
+                width={24}
+                height={24}
+                className="object-contain"
                 onError={(e) => {
                   (e.target as HTMLImageElement).style.display = 'none';
                   (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');

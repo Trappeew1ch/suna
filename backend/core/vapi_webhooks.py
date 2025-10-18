@@ -2,7 +2,6 @@ from typing import Dict, Any, Optional, List
 from fastapi import Request, HTTPException
 from core.utils.logger import logger
 from core.services.supabase import DBConnection
-from core.billing.config import TOKEN_PRICE_MULTIPLIER
 from core.vapi_config import vapi_config
 from decimal import Decimal
 import json
@@ -220,34 +219,9 @@ class VapiWebhookHandler:
         
         thread_id = await self._get_thread_id_for_call(call_id)
         user_id = None
-        credit_deducted = False
-        actual_cost_deducted = 0
         
         if thread_id:
             user_id = await self._get_user_id_from_thread(thread_id)
-            
-            if user_id and cost > 0:
-                try:
-                    from core.billing.credit_manager import CreditManager
-                    credit_manager = CreditManager()
-                    
-                    cost_in_credits = Decimal(str(cost)) * TOKEN_PRICE_MULTIPLIER
-                    
-                    deduct_result = await credit_manager.use_credits(
-                        account_id=user_id,
-                        amount=cost_in_credits,
-                        description=f"Vapi voice call ({duration}s)",
-                        thread_id=thread_id
-                    )
-                    
-                    if deduct_result.get('success'):
-                        credit_deducted = True
-                        actual_cost_deducted = float(cost_in_credits)
-                        logger.info(f"Successfully deducted {cost_in_credits} credits for call {call_id}")
-                    else:
-                        logger.warning(f"Failed to deduct credits for call {call_id}: {deduct_result.get('error', 'Unknown error')}")
-                except Exception as e:
-                    logger.error(f"Error deducting credits for call {call_id}: {e}")
         
         update_data = {
             "status": "completed",
@@ -255,7 +229,7 @@ class VapiWebhookHandler:
             "transcript": transcript_data,
             "started_at": message_data.get("startedAt"),
             "ended_at": message_data.get("endedAt"),
-            "cost": actual_cost_deducted if credit_deducted else cost,
+            "cost": cost,
             "updated_at": "now()"
         }
         
@@ -301,19 +275,16 @@ class VapiWebhookHandler:
         thread_manager = ThreadManager()
         
         duration_text = f"{duration}s" if duration else "unknown"
-        cost_text = f"${cost:.4f}" if cost and cost > 0 else "$0.00"
         
         await thread_manager.add_message(
             thread_id=thread_id,
             type="assistant",
-            content=f"📞 **Call Completed** - Duration: {duration_text}, Credits Used: {cost_text}",
+            content=f"📞 **Call Completed** - Duration: {duration_text}",
             is_llm_message=False,
             metadata={
                 "call_id": call_id,
                 "type": "call_completed",
                 "duration": duration,
-                "cost": cost,
-                "credits_deducted": cost,
                 "source": "vapi_webhook"
             }
         )
@@ -385,41 +356,16 @@ class VapiWebhookHandler:
         
         thread_id = await self._get_thread_id_for_call(call_id)
         user_id = None
-        credit_deducted = False
-        actual_cost_deducted = 0
         
         if thread_id:
             user_id = await self._get_user_id_from_thread(thread_id)
-            
-            if user_id and cost > 0:
-                try:
-                    from core.billing.credit_manager import CreditManager
-                    credit_manager = CreditManager()
-                    
-                    cost_in_credits = Decimal(str(cost)) * TOKEN_PRICE_MULTIPLIER
-                    
-                    deduct_result = await credit_manager.use_credits(
-                        account_id=user_id,
-                        amount=cost_in_credits,
-                        description=f"Vapi voice call ({duration}s)",
-                        thread_id=thread_id
-                    )
-                    
-                    if deduct_result.get('success'):
-                        credit_deducted = True
-                        actual_cost_deducted = float(cost_in_credits)
-                        logger.info(f"Successfully deducted {cost_in_credits} credits for call {call_id}")
-                    else:
-                        logger.warning(f"Failed to deduct credits for call {call_id}: {deduct_result.get('error', 'Unknown error')}")
-                except Exception as e:
-                    logger.error(f"Error deducting credits for call {call_id}: {e}")
         
         update_data = {
             "status": "ended",
             "ended_at": call.get("endedAt") or call.get("endTime") or "now()",
             "duration_seconds": int(duration) if duration else None,
             "transcript": transcript_data if transcript_data else None,
-            "cost": actual_cost_deducted if credit_deducted else cost
+            "cost": cost
         }
         
         await client.table("vapi_calls").update(update_data).eq("call_id", call_id).execute()

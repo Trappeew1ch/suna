@@ -19,7 +19,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 import { useFileContent, useImageContent } from '@/hooks/react-query/files';
-import { useAuth } from '@/components/AuthProvider';
 import { Project } from '@/lib/api';
 
 // Define basic file types
@@ -188,8 +187,6 @@ export function FileAttachment({
     standalone = false,
     alignRight = false
 }: FileAttachmentProps) {
-    // Authentication 
-    const { session } = useAuth();
 
     // Simplified state management
     const [hasError, setHasError] = React.useState(false);
@@ -309,18 +306,14 @@ export function FileAttachment({
         e.stopPropagation(); // Prevent triggering the main click handler
 
         try {
-            if (!sandboxId || !session?.access_token) {
+            if (!sandboxId) {
                 // Fallback: open file URL in new tab
                 window.open(fileUrl, '_blank');
                 return;
             }
 
             // Use the same fetch logic as other components
-            const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/sandboxes/${sandboxId}/files/content?path=${encodeURIComponent(filepath)}`, {
-                headers: {
-                    'Authorization': `Bearer ${session.access_token}`
-                }
-            });
+            const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/sandboxes/${sandboxId}/files/content?path=${encodeURIComponent(filepath)}`);
 
             if (!response.ok) {
                 throw new Error(`Download failed: ${response.status}`);
@@ -412,7 +405,7 @@ export function FileAttachment({
                 )}
                 
                 <img
-                    src={sandboxId && session?.access_token ? imageUrl : (fileUrl || '')}
+                    src={sandboxId ? imageUrl : (fileUrl || '')}
                     alt={filename}
                     className={cn(
                         // Preserve natural aspect ratio - let image dictate dimensions
@@ -439,7 +432,7 @@ export function FileAttachment({
 
                         // Only log details in dev environments to avoid console spam
                         if (process.env.NODE_ENV === 'development') {
-                            const imgSrc = sandboxId && session?.access_token ? imageUrl : fileUrl;
+                            const imgSrc = sandboxId ? imageUrl : fileUrl;
                             console.error('Image URL:', imgSrc);
 
                             // Additional debugging for blob URLs
@@ -458,11 +451,6 @@ export function FileAttachment({
                                     .catch(err => {
                                         console.error('Blob URL HEAD request failed:', err.message);
                                     });
-                            }
-
-                            // Check if the error is potentially due to authentication
-                            if (sandboxId && (!session || !session.access_token)) {
-                                console.error('Authentication issue: Missing session or token');
                             }
                         }
 

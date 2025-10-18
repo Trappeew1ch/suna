@@ -22,7 +22,6 @@ import {
   useStartAgentMutation,
   useStopAgentMutation,
 } from '@/hooks/react-query/threads/use-agent-run';
-import { useSharedSubscription } from '@/contexts/SubscriptionContext';
 export type SubscriptionStatus = 'no_subscription' | 'active';
 
 import {
@@ -246,12 +245,7 @@ export function ThreadComponent({ projectId, threadId, compact = false, configur
     }
   }, [threadAgentData, agents, initializeFromAgents, configuredAgentId, selectedAgentId, setSelectedAgent]);
 
-  const { data: subscriptionData } = useSharedSubscription();
-  const subscriptionStatus: SubscriptionStatus =
-    subscriptionData?.status === 'active' ||
-    subscriptionData?.status === 'trialing'
-      ? 'active'
-      : 'no_subscription';
+  const subscriptionStatus: SubscriptionStatus = 'active';
 
   const handleProjectRenamed = useCallback((newName: string) => {}, []);
 

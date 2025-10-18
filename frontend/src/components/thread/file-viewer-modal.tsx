@@ -36,7 +36,6 @@ import {
 } from '@/lib/api';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/components/AuthProvider';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -74,9 +73,6 @@ export function FileViewerModal({
 }: FileViewerModalProps) {
   // Safely handle initialFilePath to ensure it's a string or null
   const safeInitialFilePath = typeof initialFilePath === 'string' ? initialFilePath : null;
-
-  // Auth for session token
-  const { session } = useAuth();
 
   // File navigation state
   const [currentPath, setCurrentPath] = useState('/workspace');
@@ -219,7 +215,7 @@ export function FileViewerModal({
 
   // Function to download all files as a zip
   const handleDownloadAll = useCallback(async () => {
-    if (!session?.access_token || isDownloadingAll) return;
+    if (isDownloadingAll) return;
 
     try {
       setIsDownloadingAll(true);
@@ -258,10 +254,7 @@ export function FileViewerModal({
           if (!content) {
             // Load from server if not cached
             const response = await fetch(
-              `${process.env.NEXT_PUBLIC_BACKEND_URL}/sandboxes/${sandboxId}/files/content?path=${encodeURIComponent(file.path)}`,
-              {
-                headers: { 'Authorization': `Bearer ${session.access_token}` }
-              }
+              `${process.env.NEXT_PUBLIC_BACKEND_URL}/sandboxes/${sandboxId}/files/content?path=${encodeURIComponent(file.path)}`
             );
 
             if (!response.ok) {
@@ -1114,22 +1107,10 @@ export function FileViewerModal({
         formData.append('file', file, normalizedName);
         formData.append('path', uploadPath);
 
-        const supabase = createClient();
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        if (!session?.access_token) {
-          throw new Error('No access token available');
-        }
-
         const response = await fetch(
           `${API_URL}/sandboxes/${sandboxId}/files`,
           {
             method: 'POST',
-            headers: {
-              Authorization: `Bearer ${session.access_token}`,
-            },
             body: formData,
           },
         );

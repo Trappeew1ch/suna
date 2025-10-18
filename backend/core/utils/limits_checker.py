@@ -124,16 +124,8 @@ async def check_agent_count_limit(client, account_id: str) -> Dict[str, Any]:
         current_count = len(non_suna_agents)
         logger.debug(f"Account {account_id} has {current_count} custom agents (excluding Suna defaults)")
         
-        try:
-            from core.billing import subscription_service
-            tier_info = await subscription_service.get_user_subscription_tier(account_id)
-            tier_name = tier_info['name']
-            logger.debug(f"Account {account_id} subscription tier: {tier_name}")
-        except Exception as billing_error:
-            logger.warning(f"Could not get subscription tier for {account_id}: {str(billing_error)}, defaulting to free")
-            tier_name = 'free'
-        
-        agent_limit = config.AGENT_LIMITS.get(tier_name, config.AGENT_LIMITS['free'])
+        agent_limit = 999999
+        tier_name = 'local'
         
         can_create = current_count < agent_limit
         
@@ -198,22 +190,8 @@ async def check_project_count_limit(client, account_id: str) -> Dict[str, Any]:
         current_count = len(projects_result.data or [])
         logger.debug(f"Account {account_id} has {current_count} projects (real-time count)")
         
-        try:
-            credit_result = await client.table('credit_accounts').select('tier').eq('account_id', account_id).single().execute()
-            tier_name = credit_result.data.get('tier', 'free') if credit_result.data else 'free'
-            logger.debug(f"Account {account_id} credit tier: {tier_name}")
-        except Exception as credit_error:
-            try:
-                logger.debug(f"Trying user_id fallback for account {account_id}")
-                credit_result = await client.table('credit_accounts').select('tier').eq('user_id', account_id).single().execute()
-                tier_name = credit_result.data.get('tier', 'free') if credit_result.data else 'free'
-                logger.debug(f"Account {account_id} credit tier (via fallback): {tier_name}")
-            except:
-                logger.debug(f"No credit account for {account_id}, defaulting to free tier")
-                tier_name = 'free'
-        
-        from core.billing.config import get_project_limit
-        project_limit = get_project_limit(tier_name)
+        project_limit = 999999
+        tier_name = 'local'
         can_create = current_count < project_limit
         
         result = {
@@ -235,11 +213,10 @@ async def check_project_count_limit(client, account_id: str) -> Dict[str, Any]:
         
     except Exception as e:
         logger.error(f"Error checking project count limit for account {account_id}: {str(e)}", exc_info=True)
-        from core.billing.config import get_project_limit
         return {
             'can_create': True,
             'current_count': 0,
-            'limit': get_project_limit('free'),
-            'tier_name': 'free'
+            'limit': 999999,
+            'tier_name': 'local'
         }
 

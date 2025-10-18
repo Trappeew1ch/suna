@@ -2,7 +2,6 @@
 
 import { ThemeProvider } from 'next-themes';
 import { useState, createContext, useEffect } from 'react';
-import { AuthProvider } from '@/components/AuthProvider';
 import { ReactQueryProvider } from '@/providers/react-query-provider';
 import { dehydrate, QueryClient } from '@tanstack/react-query';
 
@@ -41,7 +40,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const dehydratedState = dehydrate(queryClient);
 
   return (
-    <AuthProvider>
       <ToolCallsContext.Provider value={{ toolCalls, setToolCalls }}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <ReactQueryProvider dehydratedState={dehydratedState}>
@@ -49,6 +47,5 @@ export function Providers({ children }: { children: React.ReactNode }) {
           </ReactQueryProvider>
         </ThemeProvider>
       </ToolCallsContext.Provider>
-    </AuthProvider>
   );
 }

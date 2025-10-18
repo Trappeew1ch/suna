@@ -1,6 +1,5 @@
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '@/components/AuthProvider';
 import { listSandboxFiles, type FileInfo } from '@/lib/api';
 
 // Re-export FileCache utilities for compatibility
@@ -193,8 +192,6 @@ export function useFileContentQuery(
     gcTime?: number;
   } = {}
 ) {
-  const { session } = useAuth();
-  
   const normalizedPath = filePath ? normalizePath(filePath) : null;
   const detectedContentType = filePath ? getContentTypeFromPath(filePath) : 'text';
   const effectiveContentType = options.contentType || detectedContentType;
@@ -207,7 +204,7 @@ export function useFileContentQuery(
         throw new Error('Missing required parameters');
       }
       
-      return fetchFileContent(sandboxId, normalizedPath, effectiveContentType, session?.access_token || '');
+      return fetchFileContent(sandboxId, normalizedPath, effectiveContentType, '');
     },
     enabled: Boolean(sandboxId && normalizedPath && (options.enabled !== false)),
     staleTime: options.staleTime || (effectiveContentType === 'blob' ? 5 * 60 * 1000 : 2 * 60 * 1000), // 5min for blobs, 2min for text
@@ -256,8 +253,6 @@ export function useDirectoryQuery(
     staleTime?: number;
   } = {}
 ) {
-  const { session } = useAuth();
-  
   const normalizedPath = directoryPath ? normalizePath(directoryPath) : null;
   
   return useQuery({
@@ -281,17 +276,11 @@ export function useDirectoryQuery(
  */
 export function useFilePreloader() {
   const queryClient = useQueryClient();
-  const { session } = useAuth();
   
   const preloadFiles = React.useCallback(async (
     sandboxId: string,
     filePaths: string[]
   ): Promise<void> => {
-    if (!session?.access_token) {
-      console.warn('Cannot preload files: No authentication token available');
-      return;
-    }
-    
     const uniquePaths = [...new Set(filePaths)];
     
     const preloadPromises = uniquePaths.map(async (path) => {
@@ -309,13 +298,13 @@ export function useFilePreloader() {
       // Prefetch the file
       return queryClient.prefetchQuery({
         queryKey,
-        queryFn: () => fetchFileContent(sandboxId, normalizedPath, contentType, session.access_token!),
+        queryFn: () => fetchFileContent(sandboxId, normalizedPath, contentType, ''),
         staleTime: contentType === 'blob' ? 5 * 60 * 1000 : 2 * 60 * 1000,
       });
     });
     
     await Promise.all(preloadPromises);
-  }, [queryClient, session?.access_token]);
+  }, [queryClient]);
   
   return { preloadFiles };
 }

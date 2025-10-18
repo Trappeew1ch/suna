@@ -10,7 +10,6 @@ import { parseToolResult } from '../tool-result-parser';
 import { FileAttachment } from '../../file-attachment';
 import { XlsxRenderer } from '@/components/file-renderers/xlsx-renderer';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { useAuth } from '@/components/AuthProvider';
 import { fetchFileContent } from '@/hooks/react-query/files/use-file-queries';
 
 function getFileUrl(sandboxId: string | undefined, path: string): string {
@@ -48,7 +47,6 @@ export function SheetsToolView({
   isStreaming = false,
   project,
 }: ToolViewProps) {
-  const { session } = useAuth();
   const parsed = useMemo(() => parseToolResult(toolContent) || parseToolResult(assistantContent), [toolContent, assistantContent]);
   const toolName = (parsed?.toolName || name).toLowerCase();
   const outputObj = useMemo(() => toObject(parsed?.toolOutput), [parsed]);
@@ -117,12 +115,12 @@ export function SheetsToolView({
   const handleDownload = useCallback(async (filePath: string | null, fallbackName: string) => {
     try {
       if (!filePath) return;
-      if (!sandboxId || !session?.access_token) {
+      if (!sandboxId) {
         const url = getFileUrl(sandboxId, filePath);
         window.open(url, '_blank');
         return;
       }
-      const blob = (await fetchFileContent(sandboxId, filePath, 'blob', session.access_token)) as Blob;
+      const blob = (await fetchFileContent(sandboxId, filePath, 'blob', null)) as Blob;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

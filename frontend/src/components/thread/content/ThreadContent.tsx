@@ -3,7 +3,6 @@ import { CircleDashed, CheckCircle, AlertTriangle } from 'lucide-react';
 import { UnifiedMessage, ParsedContent, ParsedMetadata } from '@/components/thread/types';
 import { FileAttachmentGrid } from '@/components/thread/file-attachment';
 import { useFilePreloader } from '@/hooks/react-query/files';
-import { useAuth } from '@/components/AuthProvider';
 import { Project } from '@/lib/api';
 import {
     extractPrimaryParam,
@@ -424,7 +423,6 @@ export const ThreadContent: React.FC<ThreadContentProps> = ({
     const latestMessageRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const [shouldJustifyToTop, setShouldJustifyToTop] = useState(false);
-    const { session } = useAuth();
 
     // Collect unique agent IDs from messages to prefetch from cache
     const agentIds = useMemo(() => {
@@ -580,14 +578,14 @@ export const ThreadContent: React.FC<ThreadContentProps> = ({
             }
         });
 
-        // Use React Query preloading if we have attachments AND a valid token
-        if (allAttachments.length > 0 && session?.access_token) {
+        // Use React Query preloading if we have attachments
+        if (allAttachments.length > 0) {
             // Preload files with React Query in background
             preloadFiles(sandboxId, allAttachments).catch(err => {
                 console.error('React Query preload failed:', err);
             });
         }
-    }, [displayMessages, sandboxId, session?.access_token, preloadFiles]);
+    }, [displayMessages, sandboxId, preloadFiles]);
 
     return (
         <>
